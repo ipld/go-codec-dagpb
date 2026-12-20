@@ -194,7 +194,7 @@ func unmarshalLink(remaining []byte, ma ipld.MapAssembler) error {
 			}
 			remaining = remaining[n:]
 
-			_, c, err := cid.CidFromBytes(chunk)
+			c, err := cid.Cast(chunk)
 			if err != nil {
 				return fmt.Errorf("invalid Hash field found in link, expected CID (%v)", err)
 			}

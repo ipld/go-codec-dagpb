@@ -10,6 +10,7 @@ import (
 	"github.com/ipld/go-ipld-prime/fluent"
 	cidlink "github.com/ipld/go-ipld-prime/linking/cid"
 	basicnode "github.com/ipld/go-ipld-prime/node/basic"
+	"google.golang.org/protobuf/encoding/protowire"
 )
 
 type pbNode struct {
@@ -318,5 +319,31 @@ func TestNodeWithDataBetweenLinks(t *testing.T) {
 	nb := Type.PBNode.NewBuilder()
 	if err := DecodeBytes(nb, input); err == nil {
 		t.Fatal("expected Decode to fail")
+	}
+}
+
+func TestDecodeLinkTrailingCIDBytes(t *testing.T) {
+	cases := []struct {
+		name string
+		cid  string
+	}{
+		{"CIDv0", "QmYjtig7VJQ6XsnUjqqJvj7QaMcCAwtrgNdahSiFofrE7o"},
+		{"CIDv1", "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := mkcid(t, tc.cid)
+			cidWithTrailing := append(append([]byte(nil), c.Bytes()...), 0xde, 0xad)
+			linkBuf := protowire.AppendTag(nil, 1, protowire.BytesType)
+			linkBuf = protowire.AppendBytes(linkBuf, cidWithTrailing)
+			nodeBuf := protowire.AppendTag(nil, 2, protowire.BytesType)
+			nodeBuf = protowire.AppendBytes(nodeBuf, linkBuf)
+
+			nb := Type.PBNode.NewBuilder()
+			err := DecodeBytes(nb, nodeBuf)
+			if err == nil {
+				t.Fatalf("expected error decoding PBLink Hash with trailing bytes after %s, got nil", tc.name)
+			}
+		})
 	}
 }
